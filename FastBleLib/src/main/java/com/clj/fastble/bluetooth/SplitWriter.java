@@ -15,6 +15,13 @@ import com.clj.fastble.utils.BleLog;
 import java.util.LinkedList;
 import java.util.Queue;
 
+/**
+ * 大数据分包写入器：当待写入数据长度超过单包限制（默认 20 字节，对应 BLE 默认 MTU=23 时的有效负载）时，
+ * 将数据切分为多个数据包，依次调用 {@link BleConnector#writeCharacteristic} 写入。
+ * <p>
+ * 每次 SplitWriter#splitWrite(...) 调用会创建一个独立的 {@link HandlerThread}，
+ * 写完全部分包（或调用方不再需要）后通过 {@link #release()} 退出线程，避免线程泄漏。
+ */
 public class SplitWriter {
 
     private HandlerThread mHandlerThread;
@@ -23,12 +30,18 @@ public class SplitWriter {
     private BleBluetooth mBleBluetooth;
     private String mUuid_service;
     private String mUuid_write;
+    /** 待写入的完整数据 */
     private byte[] mData;
+    /** 每包大小（对应 BleManager#getSplitWriteNum） */
     private int mCount;
+    /** 是否等待上一包写入成功后才发送下一包；为 false 时按固定间隔连续发送，不等待结果 */
     private boolean mSendNextWhenLastSuccess;
+    /** 两包之间的发送间隔（毫秒） */
     private long mIntervalBetweenTwoPackage;
     private BleWriteCallback mCallback;
+    /** 分包后的数据队列，每次 write() 从队首取出一包发送 */
     private Queue<byte[]> mDataQueue;
+    /** 分包总数，用于回调时告知调用方当前进度 */
     private int mTotalNum;
 
     public SplitWriter() {
@@ -46,6 +59,9 @@ public class SplitWriter {
         };
     }
 
+    /**
+     * 发起一次分包写入，参数与 {@code BleManager#write(...)} 一一对应。
+     */
     public void splitWrite(BleBluetooth bleBluetooth,
                            String uuid_service,
                            String uuid_write,
@@ -77,6 +93,13 @@ public class SplitWriter {
         write();
     }
 
+    /**
+     * 从队列取出一包并写入。数据队列已空时说明全部包已处理完毕，释放子线程资源。
+     * <p>
+     * 是否发送下一包的时机由 {@link #mSendNextWhenLastSuccess} 决定：
+     * 为 true 时在写入回调（成功或失败）中才触发下一包；
+     * 为 false 时不等待回调，立即安排延时发送下一包（适合不关心每包写入结果、只求快速发完的场景）。
+     */
     private void write() {
         if (mDataQueue.peek() == null) {
             release();
@@ -120,11 +143,17 @@ public class SplitWriter {
         }
     }
 
+    /**
+     * 全部分包处理完毕后释放子线程，避免每次分包写入都残留一个 HandlerThread。
+     */
     private void release() {
         mHandler.removeCallbacksAndMessages(null);
         mHandlerThread.quit();
     }
 
+    /**
+     * 按指定包大小切分字节数组，最后一包长度为余数（不足一包时按实际长度截断）。
+     */
     private static Queue<byte[]> splitByte(byte[] data, int count) {
         if (count > 20) {
             BleLog.w("Be careful: split count beyond 20! Ensure MTU higher than 23!");

@@ -14,6 +14,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 多设备连接管理器，是 FastBle 支持"同时连接多个设备"的核心。
+ * <p>
+ * 维护两张表：
+ * - {@link #bleTempHashMap}：连接建立过程中的临时表，从 {@code connect()} 调用开始到连接成功/失败结束；
+ * - {@link #bleLruHashMap}：已成功建立连接的设备缓存，容量受 {@code BleManager#getMaxConnectCount()} 限制，
+ *   超出容量时会按 LRU 策略自动断开并淘汰最久未使用的连接。
+ * <p>
+ * 两张表按设备 key（名称+MAC）区分不同设备，各自内部由 BleBluetooth 负责实际的连接与状态维护。
+ */
 public class MultipleBluetoothController {
 
     private final BleLruHashMap<String, BleBluetooth> bleLruHashMap;
@@ -24,6 +34,10 @@ public class MultipleBluetoothController {
         bleTempHashMap = new HashMap<>();
     }
 
+    /**
+     * 为一次新的连接请求创建 BleBluetooth 实例，并放入临时表（防止同一设备被重复创建）。
+     * 连接成功后会被移入 {@link #bleLruHashMap}，失败则直接从临时表移除。
+     */
     public synchronized BleBluetooth buildConnectingBle(BleDevice bleDevice) {
         BleBluetooth bleBluetooth = new BleBluetooth(bleDevice);
         if (!bleTempHashMap.containsKey(bleBluetooth.getDeviceKey())) {
@@ -32,6 +46,9 @@ public class MultipleBluetoothController {
         return bleBluetooth;
     }
 
+    /**
+     * 从临时表中移除，通常在连接成功（转入正式表）或连接失败（放弃）时调用。
+     */
     public synchronized void removeConnectingBle(BleBluetooth bleBluetooth) {
         if (bleBluetooth == null) {
             return;
@@ -41,6 +58,9 @@ public class MultipleBluetoothController {
         }
     }
 
+    /**
+     * 连接成功后调用，将 BleBluetooth 转入正式的已连接缓存。
+     */
     public synchronized void addBleBluetooth(BleBluetooth bleBluetooth) {
         if (bleBluetooth == null) {
             return;
@@ -50,6 +70,9 @@ public class MultipleBluetoothController {
         }
     }
 
+    /**
+     * 从已连接缓存中移除（连接断开时调用），不会主动触发断开动作。
+     */
     public synchronized void removeBleBluetooth(BleBluetooth bleBluetooth) {
         if (bleBluetooth == null) {
             return;
@@ -84,6 +107,9 @@ public class MultipleBluetoothController {
         }
     }
 
+    /**
+     * 断开所有已连接设备并清空缓存。
+     */
     public synchronized void disconnectAllDevice() {
         for (Map.Entry<String, BleBluetooth> stringBleBluetoothEntry : bleLruHashMap.entrySet()) {
             stringBleBluetoothEntry.getValue().disconnect();
@@ -91,6 +117,10 @@ public class MultipleBluetoothController {
         bleLruHashMap.clear();
     }
 
+    /**
+     * 释放全部资源：断开并销毁所有已连接设备，同时清理连接中的临时表。
+     * 用于 BleManager#destroy()，通常在应用退出或不再需要 BLE 功能时调用。
+     */
     public synchronized void destroy() {
         for (Map.Entry<String, BleBluetooth> stringBleBluetoothEntry : bleLruHashMap.entrySet()) {
             stringBleBluetoothEntry.getValue().destroy();
@@ -102,6 +132,9 @@ public class MultipleBluetoothController {
         bleTempHashMap.clear();
     }
 
+    /**
+     * 获取已连接设备列表，按设备 key 排序，保证多次调用顺序稳定。
+     */
     public synchronized List<BleBluetooth> getBleBluetoothList() {
         List<BleBluetooth> bleBluetoothList = new ArrayList<>(bleLruHashMap.values());
         Collections.sort(bleBluetoothList, new Comparator<BleBluetooth>() {
@@ -124,6 +157,10 @@ public class MultipleBluetoothController {
         return deviceList;
     }
 
+    /**
+     * 校验缓存中的设备是否仍处于真实连接状态（以系统 BluetoothManager 的状态为准），
+     * 清理掉已经不再连接、但因某种原因未走正常断开流程而残留在缓存中的记录。
+     */
     public void refreshConnectedDevice() {
         List<BleBluetooth> bluetoothList = getBleBluetoothList();
         for (int i = 0; bluetoothList != null && i < bluetoothList.size(); i++) {

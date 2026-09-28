@@ -3,6 +3,10 @@ package com.clj.fastble.utils;
 
 import android.util.Log;
 
+/**
+ * 库内部统一日志封装，固定 tag 为 "FastBle"。
+ * 是否输出由 {@link #isPrint} 控制，对应 BleManager#enableLog(boolean) 的开关。
+ */
 public final class BleLog {
 
     public static boolean isPrint = true;

@@ -7,6 +7,11 @@ import android.os.Parcel;
 import android.os.Parcelable;
 
 
+/**
+ * 对系统 {@link BluetoothDevice} 的包装，附加扫描时的元数据（RSSI、扫描记录、时间戳）。
+ * {@link #getKey()} 返回"设备名+MAC地址"，是库内各处连接缓存（如 MultipleBluetoothController）
+ * 用来标识一个设备的唯一 key。
+ */
 public class BleDevice implements Parcelable {
 
     private BluetoothDevice mDevice;
@@ -75,6 +80,11 @@ public class BleDevice implements Parcelable {
         return null;
     }
 
+    /**
+     * 设备唯一标识：设备名 + MAC 地址。
+     * 名称可能为空（部分设备广播不带名称），因此不能仅用 MAC 作为 key，
+     * 这里沿用与广播包一致的拼接方式，避免同 MAC 不同名称时的歧义。
+     */
     public String getKey() {
         if (mDevice != null) {
             String name = mDevice.getName();

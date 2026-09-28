@@ -1,5 +1,9 @@
 package com.clj.fastble.utils;
 
+/**
+ * 十六进制字符串与字节数组之间的转换工具，主要用于日志打印（如打印扫描记录/读写数据）
+ * 以及库内部对 byte[] 数据的调试展示。
+ */
 public class HexUtil {
 
     private static final char[] DIGITS_LOWER = {'0', '1', '2', '3', '4', '5',
@@ -46,6 +50,11 @@ public class HexUtil {
         return formatHexString(data, false);
     }
 
+    /**
+     * 将字节数组格式化为十六进制字符串，主要用于日志输出。
+     *
+     * @param addSpace 是否在每个字节之间插入空格分隔，便于阅读
+     */
     public static String formatHexString(byte[] data, boolean addSpace) {
         if (data == null || data.length < 1)
             return null;
@@ -71,7 +80,7 @@ public class HexUtil {
 
         byte[] out = new byte[len >> 1];
 
-        // two characters form the hex value.
+        // 两个字符组成一个字节
         for (int i = 0, j = 0; j < len; i++) {
             int f = toDigit(data[j], j) << 4;
             j++;
@@ -114,6 +123,9 @@ public class HexUtil {
         return (byte) "0123456789ABCDEF".indexOf(c);
     }
 
+    /**
+     * 取出 data 中指定位置的单个字节，并格式化为两位十六进制字符串。
+     */
     public static String extractData(byte[] data, int position) {
         return HexUtil.formatHexString(new byte[]{data[position]});
     }

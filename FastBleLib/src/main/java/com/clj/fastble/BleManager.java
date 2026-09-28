@@ -38,6 +38,13 @@ import com.clj.fastble.utils.BleLog;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * FastBle 的唯一公共入口（单例），库的全部能力都通过 {@code BleManager.getInstance()} 访问。
+ * <p>
+ * 使用前必须先调用 {@link #init(Application)} 完成初始化。持有全局配置（最大连接数、
+ * 操作超时、重连策略、分包大小、MTU 限制等），并将每个公开操作按目标设备分发给
+ * 对应的 {@link BleBluetooth} 实例处理，具体连接管理由 {@link MultipleBluetoothController} 承担。
+ */
 @SuppressLint("MissingPermission")
 public class BleManager {
 
@@ -47,14 +54,23 @@ public class BleManager {
     private MultipleBluetoothController multipleBluetoothController;
     private BluetoothManager bluetoothManager;
 
+    /** 默认扫描超时时间（毫秒） */
     public static final int DEFAULT_SCAN_TIME = 10000;
+    /** 默认最大同时连接数上限 */
     private static final int DEFAULT_MAX_MULTIPLE_DEVICE = 7;
+    /** 默认单次 GATT 操作超时时间（毫秒） */
     private static final int DEFAULT_OPERATE_TIME = 5000;
+    /** 默认连接失败重试次数（0 表示不重连） */
     private static final int DEFAULT_CONNECT_RETRY_COUNT = 0;
+    /** 默认重连间隔（毫秒） */
     private static final int DEFAULT_CONNECT_RETRY_INTERVAL = 5000;
+    /** 默认 MTU（BLE 协议规定的最小值） */
     private static final int DEFAULT_MTU = 23;
+    /** 允许设置的最大 MTU */
     private static final int DEFAULT_MAX_MTU = 512;
+    /** 默认分包写入的单包大小（字节） */
     private static final int DEFAULT_WRITE_DATA_SPLIT_COUNT = 20;
+    /** 默认连接超时时间（毫秒） */
     private static final int DEFAULT_CONNECT_OVER_TIME = 10000;
 
     private int maxConnectCount = DEFAULT_MAX_MULTIPLE_DEVICE;
@@ -72,6 +88,10 @@ public class BleManager {
         private static final BleManager sBleManager = new BleManager();
     }
 
+    /**
+     * 初始化，必须在使用其他任何方法前调用（通常在 Application#onCreate 中）。
+     * 已初始化过后重复调用会被忽略（context 非空即视为已初始化）。
+     */
     public void init(Application app) {
         if (context == null && app != null) {
             context = app;
@@ -282,7 +302,7 @@ public class BleManager {
     }
 
     /**
-     * scan device around
+     * 扫描周围设备。过滤规则取自当前的 {@link #bleScanRuleConfig}（通过 {@link #initScanRule} 配置）。
      *
      * @param callback
      */
@@ -307,7 +327,7 @@ public class BleManager {
     }
 
     /**
-     * scan device then connect
+     * 扫描设备并在命中第一个匹配设备后自动发起连接。
      *
      * @param callback
      */
@@ -332,7 +352,7 @@ public class BleManager {
     }
 
     /**
-     * connect a known device
+     * 连接一个已知设备（如扫描结果中的设备）。
      *
      * @param bleDevice
      * @param bleGattCallback
@@ -365,7 +385,7 @@ public class BleManager {
     }
 
     /**
-     * connect a device through its mac without scan,whether or not it has been connected
+     * 不经过扫描，直接通过 MAC 地址连接设备（无论此前是否已扫描到过）。
      *
      * @param mac
      * @param bleGattCallback
@@ -379,14 +399,14 @@ public class BleManager {
 
 
     /**
-     * Cancel scan
+     * 取消扫描
      */
     public void cancelScan() {
         BleScanner.getInstance().stopLeScan();
     }
 
     /**
-     * notify
+     * 订阅通知（notify）。
      *
      * @param bleDevice
      * @param uuid_service
@@ -401,12 +421,12 @@ public class BleManager {
     }
 
     /**
-     * notify
+     * 订阅通知（notify）。
      *
      * @param bleDevice
      * @param uuid_service
      * @param uuid_notify
-     * @param useCharacteristicDescriptor
+     * @param useCharacteristicDescriptor 极少数设备的描述符 UUID 与特征值 UUID 相同时置为 true，默认 false
      * @param callback
      */
     public void notify(BleDevice bleDevice,
@@ -429,7 +449,7 @@ public class BleManager {
     }
 
     /**
-     * indicate
+     * 订阅指示（indicate）。
      *
      * @param bleDevice
      * @param uuid_service
@@ -444,12 +464,12 @@ public class BleManager {
     }
 
     /**
-     * indicate
+     * 订阅指示（indicate）。
      *
      * @param bleDevice
      * @param uuid_service
      * @param uuid_indicate
-     * @param useCharacteristicDescriptor
+     * @param useCharacteristicDescriptor 极少数设备的描述符 UUID 与特征值 UUID 相同时置为 true，默认 false
      * @param callback
      */
     public void indicate(BleDevice bleDevice,
@@ -472,7 +492,7 @@ public class BleManager {
     }
 
     /**
-     * stop notify, remove callback
+     * 停止订阅通知，同时移除对应的回调。
      *
      * @param bleDevice
      * @param uuid_service
@@ -486,7 +506,7 @@ public class BleManager {
     }
 
     /**
-     * stop notify, remove callback
+     * 停止订阅通知，同时移除对应的回调。
      *
      * @param bleDevice
      * @param uuid_service
@@ -512,7 +532,7 @@ public class BleManager {
     }
 
     /**
-     * stop indicate, remove callback
+     * 停止订阅指示，同时移除对应的回调。
      *
      * @param bleDevice
      * @param uuid_service
@@ -526,7 +546,7 @@ public class BleManager {
     }
 
     /**
-     * stop indicate, remove callback
+     * 停止订阅指示，同时移除对应的回调。
      *
      * @param bleDevice
      * @param uuid_service
@@ -552,7 +572,7 @@ public class BleManager {
     }
 
     /**
-     * write
+     * 写入特征值，默认允许自动分包（数据超过 {@link #getSplitWriteNum()} 时自动切分）。
      *
      * @param bleDevice
      * @param uuid_service
@@ -569,13 +589,13 @@ public class BleManager {
     }
 
     /**
-     * write
+     * 写入特征值。
      *
      * @param bleDevice
      * @param uuid_service
      * @param uuid_write
      * @param data
-     * @param split
+     * @param split        是否允许自动分包，false 时数据超长会直接写入失败
      * @param callback
      */
     public void write(BleDevice bleDevice,
@@ -589,15 +609,16 @@ public class BleManager {
     }
 
     /**
-     * write
+     * 写入特征值，可完整控制分包写入的节奏。
      *
      * @param bleDevice
      * @param uuid_service
      * @param uuid_write
      * @param data
-     * @param split
-     * @param sendNextWhenLastSuccess
-     * @param intervalBetweenTwoPackage
+     * @param split                     是否允许自动分包
+     * @param sendNextWhenLastSuccess   分包时，是否等上一包写入结果返回后才发下一包；
+     *                                  false 时按固定间隔连续发送，不等待每包的结果
+     * @param intervalBetweenTwoPackage 分包时，两包之间的发送间隔（毫秒）
      * @param callback
      */
     public void write(BleDevice bleDevice,
@@ -639,7 +660,7 @@ public class BleManager {
     }
 
     /**
-     * read
+     * 读取特征值。
      *
      * @param bleDevice
      * @param uuid_service
@@ -665,7 +686,7 @@ public class BleManager {
     }
 
     /**
-     * read Rssi
+     * 读取信号强度（RSSI），设备必须已处于连接状态。
      *
      * @param bleDevice
      * @param callback
@@ -685,7 +706,7 @@ public class BleManager {
     }
 
     /**
-     * set Mtu
+     * 设置 MTU，取值范围限制在 [23, 512] 之间，超出直接失败不会发起系统调用。
      *
      * @param bleDevice
      * @param mtu
@@ -738,7 +759,7 @@ public class BleManager {
     }
 
     /**
-     * is support ble?
+     * 设备是否支持 BLE。
      *
      * @return
      */
@@ -748,7 +769,7 @@ public class BleManager {
     }
 
     /**
-     * Open bluetooth
+     * 打开蓝牙（Android 13+ 该 API 已废弃，系统会拒绝无用户交互的静默开启）
      */
     public void enableBluetooth() {
         if (bluetoothAdapter != null) {
@@ -757,7 +778,7 @@ public class BleManager {
     }
 
     /**
-     * Disable bluetooth
+     * 关闭蓝牙
      */
     public void disableBluetooth() {
         if (bluetoothAdapter != null) {
@@ -767,7 +788,7 @@ public class BleManager {
     }
 
     /**
-     * judge Bluetooth is enable
+     * 判断蓝牙是否已开启
      *
      * @return
      */
@@ -780,6 +801,9 @@ public class BleManager {
         return new BleDevice(bluetoothDevice);
     }
 
+    /**
+     * 将系统扫描结果 {@link ScanResult} 转换为库内的 {@link BleDevice}。
+     */
     public BleDevice convertBleDevice(ScanResult scanResult) {
         if (scanResult == null) {
             throw new IllegalArgumentException("scanResult can not be Null!");
@@ -922,6 +946,9 @@ public class BleManager {
         }
     }
 
+    /**
+     * 释放所有资源（断开并销毁全部连接），通常在应用退出或不再需要 BLE 功能时调用。
+     */
     public void destroy() {
         if (multipleBluetoothController != null) {
             multipleBluetoothController.destroy();
