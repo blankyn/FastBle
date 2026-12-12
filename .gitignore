@@ -5,3 +5,4 @@
 /.claude
 build
 /FastBleLib/lint-baseline.xml
+.DS_Store
