@@ -7,6 +7,7 @@ package com.clj.fastble.exception;
  */
 public class OtherException extends BleException {
 
+    /** 用具体原因构造其他类 BLE 错误。 */
     public OtherException(String description) {
         super(ERROR_CODE_OTHER, description);
     }

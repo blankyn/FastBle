@@ -50,10 +50,12 @@ public class BleConnector {
     private BleBluetooth mBleBluetooth;
     private Handler mHandler;
 
+    /** 取得设备的 GATT 连接，并创建用于处理操作结果和超时的主线程 Handler。 */
     BleConnector(BleBluetooth bleBluetooth) {
         this.mBleBluetooth = bleBluetooth;
         this.mBluetoothGatt = bleBluetooth.getBluetoothGatt();
         this.mHandler = new Handler(Looper.getMainLooper()) {
+            /** 按操作的结果或超时消息调用对应回调，收到结果时取消该操作的待处理超时。 */
             @Override
             public void handleMessage(Message msg) {
                 super.handleMessage(msg);
@@ -230,6 +232,7 @@ public class BleConnector {
 
     }
 
+    /** 先按服务 UUID 定位 GATT 服务，再从该服务中按特征 UUID 定位当前操作目标。 */
     private BleConnector withUUID(UUID serviceUUID, UUID characteristicUUID) {
         if (serviceUUID != null && mBluetoothGatt != null) {
             mGattService = mBluetoothGatt.getService(serviceUUID);
@@ -248,6 +251,7 @@ public class BleConnector {
         return withUUID(formUUID(serviceUUID), formUUID(characteristicUUID));
     }
 
+    /** 解析完整的 UUID 字符串，保留 null 表示未提供 UUID。 */
     private UUID formUUID(String uuid) {
         return uuid == null ? null : UUID.fromString(uuid);
     }

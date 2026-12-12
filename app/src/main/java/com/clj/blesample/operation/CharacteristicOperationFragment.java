@@ -30,6 +30,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 @TargetApi(Build.VERSION_CODES.JELLY_BEAN_MR2)
+/**
+ * 为选中的 GATT 特征提供读、写、Notify 和 Indicate 演示，并展示操作回调和收到的数据。
+ */
 public class CharacteristicOperationFragment extends Fragment {
 
     public static final int PROPERTY_READ = 1;
@@ -41,6 +44,7 @@ public class CharacteristicOperationFragment extends Fragment {
     private LinearLayout layout_container;
     private final List<String> childList = new ArrayList<>();
 
+    /** 加载特征操作台并定位用于显示操作面板的容器。 */
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         View v = inflater.inflate(R.layout.fragment_characteric_operation, null);
@@ -48,10 +52,14 @@ public class CharacteristicOperationFragment extends Fragment {
         return v;
     }
 
+    /** 绑定承载读写和订阅面板的布局容器。 */
     private void initView(View v) {
         layout_container = (LinearLayout) v.findViewById(R.id.layout_container);
     }
 
+    /**
+     * 按特征 UUID 和操作类型复用已有面板，重新选择时保留该面板的输出记录。
+     */
     public void showData() {
         final BleDevice bleDevice = ((OperationActivity) getActivity()).getBleDevice();
         final BluetoothGattCharacteristic characteristic = ((OperationActivity) getActivity()).getCharacteristic();
@@ -80,6 +88,7 @@ public class CharacteristicOperationFragment extends Fragment {
                     Button btn = (Button) view_add.findViewById(R.id.btn);
                     btn.setText(getActivity().getString(R.string.read));
                     btn.setOnClickListener(new View.OnClickListener() {
+                        /** 按当前服务和特征的 UUID 发起特征值读取。 */
                         @Override
                         public void onClick(View view) {
                             BleManager.getInstance().read(
@@ -88,9 +97,11 @@ public class CharacteristicOperationFragment extends Fragment {
                                     characteristic.getUuid().toString(),
                                     new BleReadCallback() {
 
+                                        /** 将读取到的字节交给界面线程显示。 */
                                         @Override
                                         public void onReadSuccess(final byte[] data) {
                                             runOnUiThread(new Runnable() {
+                                                /** 把读取结果格式化为以空格分隔的十六进制字节并追加到面板。 */
                                                 @Override
                                                 public void run() {
                                                     addText(txt, HexUtil.formatHexString(data, true));
@@ -98,9 +109,11 @@ public class CharacteristicOperationFragment extends Fragment {
                                             });
                                         }
 
+                                        /** 将特征读取失败的原因交给界面线程显示。 */
                                         @Override
                                         public void onReadFailure(final BleException exception) {
                                             runOnUiThread(new Runnable() {
+                                                /** 在操作面板追加读取失败的错误描述。 */
                                                 @Override
                                                 public void run() {
                                                     addText(txt, exception.toString());
@@ -120,6 +133,7 @@ public class CharacteristicOperationFragment extends Fragment {
                     Button btn = (Button) view_add.findViewById(R.id.btn);
                     btn.setText(getActivity().getString(R.string.write));
                     btn.setOnClickListener(new View.OnClickListener() {
+                        /** 将非空的十六进制输入转换为字节，并为选中的特征发起写入。 */
                         @Override
                         public void onClick(View view) {
                             String hex = et.getText().toString();
@@ -133,9 +147,11 @@ public class CharacteristicOperationFragment extends Fragment {
                                     HexUtil.hexStringToBytes(hex),
                                     new BleWriteCallback() {
 
+                                        /** 将写入成功的分包进度和本包数据交给界面线程。 */
                                         @Override
                                         public void onWriteSuccess(final int current, final int total, final byte[] justWrite) {
                                             runOnUiThread(new Runnable() {
+                                                /** 在面板追加写入包序号、总包数和本包的十六进制数据。 */
                                                 @Override
                                                 public void run() {
                                                     addText(txt, "write success, current: " + current
@@ -145,9 +161,11 @@ public class CharacteristicOperationFragment extends Fragment {
                                             });
                                         }
 
+                                        /** 将写入失败的原因交给界面线程显示。 */
                                         @Override
                                         public void onWriteFailure(final BleException exception) {
                                             runOnUiThread(new Runnable() {
+                                                /** 在操作面板追加写入失败的错误描述。 */
                                                 @Override
                                                 public void run() {
                                                     addText(txt, exception.toString());
@@ -167,6 +185,7 @@ public class CharacteristicOperationFragment extends Fragment {
                     Button btn = (Button) view_add.findViewById(R.id.btn);
                     btn.setText(getActivity().getString(R.string.write));
                     btn.setOnClickListener(new View.OnClickListener() {
+                        /** 将非空的十六进制输入转换为字节，为支持无响应写的特征发起写入。 */
                         @Override
                         public void onClick(View view) {
                             String hex = et.getText().toString();
@@ -180,9 +199,11 @@ public class CharacteristicOperationFragment extends Fragment {
                                     HexUtil.hexStringToBytes(hex),
                                     new BleWriteCallback() {
 
+                                        /** 将本次写入返回的分包进度和数据交给界面线程。 */
                                         @Override
                                         public void onWriteSuccess(final int current, final int total, final byte[] justWrite) {
                                             runOnUiThread(new Runnable() {
+                                                /** 在面板追加写入进度和本包的十六进制数据。 */
                                                 @Override
                                                 public void run() {
                                                     addText(txt, "write success, current: " + current
@@ -192,9 +213,11 @@ public class CharacteristicOperationFragment extends Fragment {
                                             });
                                         }
 
+                                        /** 将本次写入失败的原因交给界面线程显示。 */
                                         @Override
                                         public void onWriteFailure(final BleException exception) {
                                             runOnUiThread(new Runnable() {
+                                                /** 在操作面板追加本次写入的错误描述。 */
                                                 @Override
                                                 public void run() {
                                                     addText(txt, exception.toString());
@@ -213,6 +236,7 @@ public class CharacteristicOperationFragment extends Fragment {
                     final Button btn = (Button) view_add.findViewById(R.id.btn);
                     btn.setText(getActivity().getString(R.string.open_notification));
                     btn.setOnClickListener(new View.OnClickListener() {
+                        /** 根据按钮当前状态发起 Notify 订阅或取消订阅。 */
                         @Override
                         public void onClick(View view) {
                             if (btn.getText().toString().equals(getActivity().getString(R.string.open_notification))) {
@@ -223,9 +247,11 @@ public class CharacteristicOperationFragment extends Fragment {
                                         characteristic.getUuid().toString(),
                                         new BleNotifyCallback() {
 
+                                            /** 将 Notify 订阅成功的结果交给界面线程。 */
                                             @Override
                                             public void onNotifySuccess() {
                                                 runOnUiThread(new Runnable() {
+                                                    /** 在操作面板显示 Notify 订阅成功。 */
                                                     @Override
                                                     public void run() {
                                                         addText(txt, "notify success");
@@ -233,9 +259,11 @@ public class CharacteristicOperationFragment extends Fragment {
                                                 });
                                             }
 
+                                            /** 将 Notify 订阅失败的原因交给界面线程。 */
                                             @Override
                                             public void onNotifyFailure(final BleException exception) {
                                                 runOnUiThread(new Runnable() {
+                                                    /** 在操作面板追加 Notify 订阅失败的错误描述。 */
                                                     @Override
                                                     public void run() {
                                                         addText(txt, exception.toString());
@@ -243,9 +271,11 @@ public class CharacteristicOperationFragment extends Fragment {
                                                 });
                                             }
 
+                                            /** 收到 Notify 事件时，安排界面读取并展示当前特征值。 */
                                             @Override
                                             public void onCharacteristicChanged(byte[] data) {
                                                 runOnUiThread(new Runnable() {
+                                                    /** 将当前特征值格式化为十六进制并追加到通知面板。 */
                                                     @Override
                                                     public void run() {
                                                         addText(txt, HexUtil.formatHexString(characteristic.getValue(), true));
@@ -271,6 +301,7 @@ public class CharacteristicOperationFragment extends Fragment {
                     final Button btn = (Button) view_add.findViewById(R.id.btn);
                     btn.setText(getActivity().getString(R.string.open_notification));
                     btn.setOnClickListener(new View.OnClickListener() {
+                        /** 根据按钮当前状态发起 Indicate 订阅或取消订阅。 */
                         @Override
                         public void onClick(View view) {
                             if (btn.getText().toString().equals(getActivity().getString(R.string.open_notification))) {
@@ -281,9 +312,11 @@ public class CharacteristicOperationFragment extends Fragment {
                                         characteristic.getUuid().toString(),
                                         new BleIndicateCallback() {
 
+                                            /** 将 Indicate 订阅成功的结果交给界面线程。 */
                                             @Override
                                             public void onIndicateSuccess() {
                                                 runOnUiThread(new Runnable() {
+                                                    /** 在操作面板显示 Indicate 订阅成功。 */
                                                     @Override
                                                     public void run() {
                                                         addText(txt, "indicate success");
@@ -291,9 +324,11 @@ public class CharacteristicOperationFragment extends Fragment {
                                                 });
                                             }
 
+                                            /** 将 Indicate 订阅失败的原因交给界面线程。 */
                                             @Override
                                             public void onIndicateFailure(final BleException exception) {
                                                 runOnUiThread(new Runnable() {
+                                                    /** 在操作面板追加 Indicate 订阅失败的错误描述。 */
                                                     @Override
                                                     public void run() {
                                                         addText(txt, exception.toString());
@@ -301,9 +336,11 @@ public class CharacteristicOperationFragment extends Fragment {
                                                 });
                                             }
 
+                                            /** 收到 Indicate 事件时，安排界面读取并展示当前特征值。 */
                                             @Override
                                             public void onCharacteristicChanged(byte[] data) {
                                                 runOnUiThread(new Runnable() {
+                                                    /** 将当前特征值格式化为十六进制并追加到指示面板。 */
                                                     @Override
                                                     public void run() {
                                                         addText(txt, HexUtil.formatHexString(characteristic.getValue(), true));
@@ -329,11 +366,15 @@ public class CharacteristicOperationFragment extends Fragment {
         }
     }
 
+    /**
+     * 仅在 Fragment 仍附着时提交界面更新，界面操作由宿主 Activity 转到主线程。
+     */
     private void runOnUiThread(Runnable runnable) {
         if (isAdded() && getActivity() != null)
             getActivity().runOnUiThread(runnable);
     }
 
+    /** 将一条日志追加到操作面板，并在内容溢出时滚动到末尾。 */
     private void addText(TextView textView, String content) {
         textView.append(content);
         textView.append("\n");

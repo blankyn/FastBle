@@ -80,10 +80,14 @@ public class BleManager {
     private int splitWriteNum = DEFAULT_WRITE_DATA_SPLIT_COUNT;
     private long connectOverTime = DEFAULT_CONNECT_OVER_TIME;
 
+    /** 获取 FastBle 的全局管理器，首次使用时先调用 {@link #init(Application)}。 */
     public static BleManager getInstance() {
         return BleManagerHolder.sBleManager;
     }
 
+    /**
+     * 推迟单例构造，应用上下文和连接控制器由外部调用 init 后配置。
+     */
     private static class BleManagerHolder {
         private static final BleManager sBleManager = new BleManager();
     }
@@ -797,6 +801,7 @@ public class BleManager {
     }
 
 
+    /** 将平台设备包装为 BleDevice，供基于设备对象的 API 使用。 */
     public BleDevice convertBleDevice(BluetoothDevice bluetoothDevice) {
         return new BleDevice(bluetoothDevice);
     }
@@ -818,6 +823,7 @@ public class BleManager {
         return new BleDevice(bluetoothDevice, rssi, bytes, timestampNanos);
     }
 
+    /** 从已连接缓存中查找设备的连接封装，找不到时返回 null。 */
     public BleBluetooth getBleBluetooth(BleDevice bleDevice) {
         if (multipleBluetoothController != null) {
             return multipleBluetoothController.getBleBluetooth(bleDevice);
@@ -825,6 +831,7 @@ public class BleManager {
         return null;
     }
 
+    /** 取得已连接设备的 GATT 对象，当前没有可用连接时返回 null。 */
     public BluetoothGatt getBluetoothGatt(BleDevice bleDevice) {
         BleBluetooth bleBluetooth = getBleBluetooth(bleDevice);
         if (bleBluetooth != null)
@@ -832,6 +839,7 @@ public class BleManager {
         return null;
     }
 
+    /** 返回 GATT 已发现的服务，当前没有 GATT 对象时返回 null。 */
     public List<BluetoothGattService> getBluetoothGattServices(BleDevice bleDevice) {
         BluetoothGatt gatt = getBluetoothGatt(bleDevice);
         if (gatt != null) {
@@ -840,62 +848,73 @@ public class BleManager {
         return null;
     }
 
+    /** 返回指定服务所包含的特征列表，调用方需传入已发现的服务。 */
     public List<BluetoothGattCharacteristic> getBluetoothGattCharacteristics(BluetoothGattService service) {
         return service.getCharacteristics();
     }
 
+    /** 移除指定设备的连接生命周期回调，不触发断开。 */
     public void removeConnectGattCallback(BleDevice bleDevice) {
         BleBluetooth bleBluetooth = getBleBluetooth(bleDevice);
         if (bleBluetooth != null)
             bleBluetooth.removeConnectGattCallback();
     }
 
+    /** 移除指定设备的 RSSI 回调。 */
     public void removeRssiCallback(BleDevice bleDevice) {
         BleBluetooth bleBluetooth = getBleBluetooth(bleDevice);
         if (bleBluetooth != null)
             bleBluetooth.removeRssiCallback();
     }
 
+    /** 移除指定设备的 MTU 变更回调。 */
     public void removeMtuChangedCallback(BleDevice bleDevice) {
         BleBluetooth bleBluetooth = getBleBluetooth(bleDevice);
         if (bleBluetooth != null)
             bleBluetooth.removeMtuChangedCallback();
     }
 
+    /** 按设备和特征 UUID 移除 Notify 回调，取消外设订阅请使用 stopNotify。 */
     public void removeNotifyCallback(BleDevice bleDevice, String uuid_notify) {
         BleBluetooth bleBluetooth = getBleBluetooth(bleDevice);
         if (bleBluetooth != null)
             bleBluetooth.removeNotifyCallback(uuid_notify);
     }
 
+    /** 按设备和特征 UUID 移除 Indicate 回调，取消外设订阅请使用 stopIndicate。 */
     public void removeIndicateCallback(BleDevice bleDevice, String uuid_indicate) {
         BleBluetooth bleBluetooth = getBleBluetooth(bleDevice);
         if (bleBluetooth != null)
             bleBluetooth.removeIndicateCallback(uuid_indicate);
     }
 
+    /** 按设备和特征 UUID 移除写入回调。 */
     public void removeWriteCallback(BleDevice bleDevice, String uuid_write) {
         BleBluetooth bleBluetooth = getBleBluetooth(bleDevice);
         if (bleBluetooth != null)
             bleBluetooth.removeWriteCallback(uuid_write);
     }
 
+    /** 按设备和特征 UUID 移除读取回调。 */
     public void removeReadCallback(BleDevice bleDevice, String uuid_read) {
         BleBluetooth bleBluetooth = getBleBluetooth(bleDevice);
         if (bleBluetooth != null)
             bleBluetooth.removeReadCallback(uuid_read);
     }
 
+    /** 清除指定设备已登记的读取、写入、Notify 和 Indicate 回调。 */
     public void clearCharacterCallback(BleDevice bleDevice) {
         BleBluetooth bleBluetooth = getBleBluetooth(bleDevice);
         if (bleBluetooth != null)
             bleBluetooth.clearCharacterCallback();
     }
 
+    /** 返回扫描器的当前状态，可用于判断是否已有扫描在进行。 */
     public BleScanState getScanSate() {
         return BleScanner.getInstance().getScanState();
     }
 
+    /** 列出库管理的已连接设备，连接控制器尚未创建时返回 null。 */
     public List<BleDevice> getAllConnectedDevice() {
         if (multipleBluetoothController == null)
             return null;
@@ -918,10 +937,12 @@ public class BleManager {
         }
     }
 
+    /** 通过系统 GATT Profile 状态判断指定设备是否已连接。 */
     public boolean isConnected(BleDevice bleDevice) {
         return getConnectState(bleDevice) == BluetoothProfile.STATE_CONNECTED;
     }
 
+    /** 按 MAC 地址在库管理的已连接设备列表中查找设备。 */
     public boolean isConnected(String mac) {
         List<BleDevice> list = getAllConnectedDevice();
         for (BleDevice bleDevice : list) {
@@ -934,12 +955,14 @@ public class BleManager {
         return false;
     }
 
+    /** 请求主动断开指定设备的已建立连接。 */
     public void disconnect(BleDevice bleDevice) {
         if (multipleBluetoothController != null) {
             multipleBluetoothController.disconnect(bleDevice);
         }
     }
 
+    /** 请求主动断开控制器中的全部已建立连接。 */
     public void disconnectAllDevice() {
         if (multipleBluetoothController != null) {
             multipleBluetoothController.disconnectAllDevice();

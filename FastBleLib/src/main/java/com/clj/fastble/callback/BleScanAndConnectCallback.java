@@ -16,7 +16,7 @@ public abstract class BleScanAndConnectCallback extends BleGattCallback implemen
      */
     public abstract void onScanFinished(BleDevice scanResult);
 
-    /** 扫描过程中每扫到一个设备就会回调一次（不去重），默认空实现，按需覆写 */
+    /** 在主线程收到原始扫描结果，尚未经过库的名称、MAC 过滤及去重。默认空实现，按需覆写。 */
     public void onLeScan(BleDevice bleDevice) {
     }
 

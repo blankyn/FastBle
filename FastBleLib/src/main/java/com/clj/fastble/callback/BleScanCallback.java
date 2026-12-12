@@ -13,7 +13,7 @@ public abstract class BleScanCallback implements BleScanPresenterImp {
     /** 扫描结束（超时或手动调用 cancelScan），返回本次扫描期间匹配到的全部设备（已去重） */
     public abstract void onScanFinished(List<BleDevice> scanResultList);
 
-    /** 扫描过程中每扫到一个设备就会回调一次（不去重），默认空实现，按需覆写 */
+    /** 在主线程收到原始扫描结果，尚未经过库的名称、MAC 过滤及去重。默认空实现，按需覆写。 */
     public void onLeScan(BleDevice bleDevice) {
     }
 }

@@ -22,9 +22,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * 扫描结果的过滤与去重逻辑承载者，被 BleScanner 以匿名内部类的方式实例化。
  * <p>
- * 系统扫描回调（{@code ScanCallback#onScanResult}）触发在 binder 线程且频率很高，
- * 这里先把结果丢到独立的 {@link #mHandlerThread} 子线程做过滤/去重（避免阻塞主线程），
- * 再通过 {@link #mMainHandler} 把最终结果切回主线程回调给用户。
+ * 平台扫描结果转交给独立的 {@link #mHandlerThread} 处理。
+ * 原始结果及过滤、去重后的结果都通过 {@link #mMainHandler} 分发给调用方。
  */
 public abstract class BleScanPresenter {
 
@@ -56,11 +55,13 @@ public abstract class BleScanPresenter {
 
         private final WeakReference<BleScanPresenter> mBleScanPresenter;
 
+        /** 绑定本轮扫描的工作 Looper，并以弱引用关联扫描结果处理器。 */
         ScanHandler(Looper looper, BleScanPresenter bleScanPresenter) {
             super(looper);
             mBleScanPresenter = new WeakReference<>(bleScanPresenter);
         }
 
+        /** 从工作线程消息中提取扫描结果，处理器仍存在时才继续派发。 */
         @Override
         public void handleMessage(Message msg) {
             BleScanPresenter bleScanPresenter = mBleScanPresenter.get();
@@ -75,8 +76,10 @@ public abstract class BleScanPresenter {
         }
     }
 
+    /** 安排原始扫描结果回调，再执行本轮名称和 MAC 匹配及去重流程。 */
     private void handleResult(final BleDevice bleDevice) {
         mMainHandler.post(new Runnable() {
+            /** 在主线程把原始结果交给扫描回调。 */
             @Override
             public void run() {
                 onLeScan(bleDevice);
@@ -103,10 +106,12 @@ public abstract class BleScanPresenter {
         mHandling = true;
     }
 
+    /** 返回本轮是否要在找到匹配设备后停止扫描并连接。 */
     public boolean ismNeedConnect() {
         return mNeedConnect;
     }
 
+    /** 返回本轮扫描开始时登记的回调对象。 */
     public BleScanPresenterImp getBleScanPresenterImp() {
         return mBleScanPresenterImp;
     }
@@ -176,6 +181,7 @@ public abstract class BleScanPresenter {
 
             mBleDeviceList.add(bleDevice);
             mMainHandler.post(new Runnable() {
+                /** 扫描并连接模式匹配到设备后，在主线程请求停止扫描。 */
                 @Override
                 public void run() {
                     BleScanner.getInstance().stopLeScan();
@@ -198,6 +204,7 @@ public abstract class BleScanPresenter {
 
                 mBleDeviceList.add(bleDevice);
                 mMainHandler.post(new Runnable() {
+                    /** 把通过规则且首次出现的设备交给主线程回调。 */
                     @Override
                     public void run() {
                         onScanning(bleDevice);
@@ -218,6 +225,7 @@ public abstract class BleScanPresenter {
 
         if (success && mScanTimeout > 0) {
             mMainHandler.postDelayed(new Runnable() {
+                /** 扫描超过配置的时限时请求停止。 */
                 @Override
                 public void run() {
                     BleScanner.getInstance().stopLeScan();
@@ -226,6 +234,7 @@ public abstract class BleScanPresenter {
         }
 
         mMainHandler.post(new Runnable() {
+            /** 把本轮扫描启动结果交给主线程回调。 */
             @Override
             public void run() {
                 onScanStarted(success);
@@ -241,6 +250,7 @@ public abstract class BleScanPresenter {
         mHandlerThread.quit();
         removeHandlerMsg();
         mMainHandler.post(new Runnable() {
+            /** 在主线程交付本轮扫描最终结果列表。 */
             @Override
             public void run() {
                 onScanFinished(mBleDeviceList);
@@ -248,16 +258,21 @@ public abstract class BleScanPresenter {
         });
     }
 
+    /** 清除扫描工作线程和主线程 Handler 的待处理任务。 */
     public final void removeHandlerMsg() {
         mMainHandler.removeCallbacksAndMessages(null);
         mHandler.removeCallbacksAndMessages(null);
     }
 
+    /** 接收扫描启动结果，由扫描器的实现转发给调用方。 */
     public abstract void onScanStarted(boolean success);
 
+    /** 接收过滤及去重前的本轮原始扫描结果。 */
     public abstract void onLeScan(BleDevice bleDevice);
 
+    /** 接收普通扫描中通过筛选且首次出现的设备。 */
     public abstract void onScanning(BleDevice bleDevice);
 
+    /** 接收停止扫描时的最终匹配结果列表。 */
     public abstract void onScanFinished(List<BleDevice> bleDeviceList);
 }

@@ -35,18 +35,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import static android.bluetooth.BluetoothDevice.TRANSPORT_LE;
 
 /**
- * 封装单个设备的 {@link BluetoothGatt} 连接及其完整生命周期状态机。
+ * 管理单个设备的 GATT 连接，从发起连接到服务发现、连接失败或断开清理。
  * <p>
- * 核心职责：
- * 1. 通过 {@link #coreGattCallback} 接收系统 GATT 回调（连接状态变化、服务发现、
- *    特征值读写/变化、RSSI、MTU），这些回调发生在 binder 线程；
- * 2. 通过内部 {@link MainHandler} 把系统回调切换到主线程，按 {@link BleMsg} 定义的消息序列
- *    驱动连接流程：发起连接 → 等待连接成功/超时 → 发现服务 → 发现成功即认为连接建立完成；
- * 3. 断线后按 {@code BleManager#getReConnectCount()}/{@code getReConnectInterval()} 自动重连；
- * 4. 维护多个"特征值 UUID -> 回调"的 Map（notify/indicate/write/read），
- *    因为同一个 GATT 连接下可能同时对多个特征值发起操作。
- * <p>
- * 一个 BleBluetooth 实例只对应一个设备的一条连接，多设备场景由 MultipleBluetoothController 持有多个实例。
+ * 连接事件由主线程的 {@link MainHandler} 处理。连接阶段收到断开事件时，可按全局配置重试。
+ * 读写和订阅结果按特征 UUID 转发给操作 Handler。RSSI 与 MTU 各有独立的回调。
  */
 @SuppressLint("MissingPermission")
 public class BleBluetooth {
@@ -73,6 +65,7 @@ public class BleBluetooth {
     /** 当前已重试的连接次数，达到 BleManager#getReConnectCount() 上限后不再重连 */
     private int connectRetryCount = 0;
 
+    /** 绑定目标设备，供后续 GATT 连接和回调使用。 */
     public BleBluetooth(BleDevice bleDevice) {
         this.bleDevice = bleDevice;
     }
@@ -85,45 +78,55 @@ public class BleBluetooth {
         return new BleConnector(this);
     }
 
+    /** 登记本设备的连接生命周期回调。 */
     public synchronized void addConnectGattCallback(BleGattCallback callback) {
         bleGattCallback = callback;
     }
 
+    /** 清空本设备的连接生命周期回调引用。 */
     public synchronized void removeConnectGattCallback() {
         bleGattCallback = null;
     }
 
+    /** 以特征 UUID 为键登记 Notify 回调。 */
     public synchronized void addNotifyCallback(String uuid, BleNotifyCallback bleNotifyCallback) {
         bleNotifyCallbackHashMap.put(uuid, bleNotifyCallback);
     }
 
+    /** 以特征 UUID 为键登记 Indicate 回调。 */
     public synchronized void addIndicateCallback(String uuid, BleIndicateCallback bleIndicateCallback) {
         bleIndicateCallbackHashMap.put(uuid, bleIndicateCallback);
     }
 
+    /** 以特征 UUID 为键登记写入回调。 */
     public synchronized void addWriteCallback(String uuid, BleWriteCallback bleWriteCallback) {
         bleWriteCallbackHashMap.put(uuid, bleWriteCallback);
     }
 
+    /** 以特征 UUID 为键登记读取回调。 */
     public synchronized void addReadCallback(String uuid, BleReadCallback bleReadCallback) {
         bleReadCallbackHashMap.put(uuid, bleReadCallback);
     }
 
+    /** 移除指定特征的 Notify 回调登记。 */
     public synchronized void removeNotifyCallback(String uuid) {
         if (bleNotifyCallbackHashMap.containsKey(uuid))
             bleNotifyCallbackHashMap.remove(uuid);
     }
 
+    /** 移除指定特征的 Indicate 回调登记。 */
     public synchronized void removeIndicateCallback(String uuid) {
         if (bleIndicateCallbackHashMap.containsKey(uuid))
             bleIndicateCallbackHashMap.remove(uuid);
     }
 
+    /** 移除指定特征的写入回调登记。 */
     public synchronized void removeWriteCallback(String uuid) {
         if (bleWriteCallbackHashMap.containsKey(uuid))
             bleWriteCallbackHashMap.remove(uuid);
     }
 
+    /** 移除指定特征的读取回调登记。 */
     public synchronized void removeReadCallback(String uuid) {
         if (bleReadCallbackHashMap.containsKey(uuid))
             bleReadCallbackHashMap.remove(uuid);
@@ -139,35 +142,43 @@ public class BleBluetooth {
         bleReadCallbackHashMap.clear();
     }
 
+    /** 登记本连接最近的 RSSI 读取回调。 */
     public synchronized void addRssiCallback(BleRssiCallback callback) {
         bleRssiCallback = callback;
     }
 
+    /** 清除本连接的 RSSI 回调引用。 */
     public synchronized void removeRssiCallback() {
         bleRssiCallback = null;
     }
 
+    /** 登记本连接的 MTU 变更回调。 */
     public synchronized void addMtuChangedCallback(BleMtuChangedCallback callback) {
         bleMtuChangedCallback = callback;
     }
 
+    /** 清除本连接的 MTU 回调引用。 */
     public synchronized void removeMtuChangedCallback() {
         bleMtuChangedCallback = null;
     }
 
 
+    /** 返回临时表和已连接缓存共用的设备键。 */
     public String getDeviceKey() {
         return bleDevice.getKey();
     }
 
+    /** 返回该连接对应的 BLE 设备。 */
     public BleDevice getDevice() {
         return bleDevice;
     }
 
+    /** 返回当前持有的 GATT 对象。 */
     public BluetoothGatt getBluetoothGatt() {
         return bluetoothGatt;
     }
 
+    /** 从初始重试次数发起一轮新的 GATT 连接。 */
     public synchronized BluetoothGatt connect(BleDevice bleDevice,
                                               boolean autoConnect,
                                               BleGattCallback callback) {
@@ -251,6 +262,7 @@ public class BleBluetooth {
         mainHandler.removeCallbacksAndMessages(null);
     }
 
+    /** 向当前 GATT 对象发出断开请求。 */
     private synchronized void disconnectGatt() {
         if (bluetoothGatt != null) {
             bluetoothGatt.disconnect();
@@ -275,6 +287,7 @@ public class BleBluetooth {
         }
     }
 
+    /** 关闭当前 GATT 对象并释放系统端资源。 */
     private synchronized void closeBluetoothGatt() {
         if (bluetoothGatt != null) {
             bluetoothGatt.close();
@@ -282,17 +295,17 @@ public class BleBluetooth {
     }
 
     /**
-     * 主线程 Handler，串联整个连接生命周期的消息流转：
-     * 连接失败/重连 → 发现服务/发现失败/发现成功 → 断开 → 连接超时。
-     * 所有系统 GATT 回调（在 {@link #coreGattCallback} 中）都会先转换成这里的消息，
-     * 保证状态变更与用户回调始终发生在主线程。
+     * 在主线程处理连接失败、重试、服务发现、断开和连接超时消息。
+     * 连接成功时将设备移入已连接缓存，失败或断开时释放对应的连接资源。
      */
     private final class MainHandler extends Handler {
 
+        /** 将连接状态处理器绑定到传入的 Looper。 */
         MainHandler(Looper looper) {
             super(looper);
         }
 
+        /** 根据连接、服务发现或超时消息推进状态，处理缓存、资源和用户回调。 */
         @Override
         public void handleMessage(Message msg) {
             switch (msg.what) {
@@ -416,12 +429,12 @@ public class BleBluetooth {
     }
 
     /**
-     * 系统 GATT 回调，运行在 binder 线程。这里只做最简单的事情：
-     * 把回调参数打包成消息投递给 {@link #mainHandler}，具体的业务逻辑都在 MainHandler 中处理，
-     * 保证状态变更和用户回调始终发生在主线程。
+     * 接收系统 GATT 事件并按用途投递消息。连接和服务发现交给 {@link #mainHandler}，
+     * 特征值、RSSI 和 MTU 的结果交给各操作登记的 Handler。
      */
     private BluetoothGattCallback coreGattCallback = new BluetoothGattCallback() {
 
+        /** 保存平台返回的 GATT 对象，并按当前状态安排服务发现、连接失败或断开清理。 */
         @Override
         public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
             super.onConnectionStateChange(gatt, status, newState);
@@ -459,6 +472,7 @@ public class BleBluetooth {
             }
         }
 
+        /** 把服务发现状态转成成功或失败消息，交由连接状态处理器处理。 */
         @Override
         public void onServicesDiscovered(BluetoothGatt gatt, int status) {
             super.onServicesDiscovered(gatt, status);
@@ -563,6 +577,7 @@ public class BleBluetooth {
             }
         }
 
+        /** 按特征 UUID 匹配写入回调，并转发平台返回的状态和数据。 */
         @Override
         public void onCharacteristicWrite(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, int status) {
             super.onCharacteristicWrite(gatt, characteristic, status);
@@ -585,6 +600,7 @@ public class BleBluetooth {
             }
         }
 
+        /** 按特征 UUID 匹配读取回调，并转发平台返回的状态和数据。 */
         @Override
         public void onCharacteristicRead(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, int status) {
             super.onCharacteristicRead(gatt, characteristic, status);
@@ -607,6 +623,7 @@ public class BleBluetooth {
             }
         }
 
+        /** 把平台返回的 RSSI 值和状态转发给登记的读取回调。 */
         @Override
         public void onReadRemoteRssi(BluetoothGatt gatt, int rssi, int status) {
             super.onReadRemoteRssi(gatt, rssi, status);
@@ -626,6 +643,7 @@ public class BleBluetooth {
             }
         }
 
+        /** 把平台回报的 MTU 和状态转发给登记的变更回调。 */
         @Override
         public void onMtuChanged(BluetoothGatt gatt, int mtu, int status) {
             super.onMtuChanged(gatt, mtu, status);

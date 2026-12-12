@@ -14,6 +14,7 @@ public class BleLruHashMap<K, V> extends LinkedHashMap<K, V> {
 
     private final int MAX_SIZE;
 
+    /** 初始化按访问顺序维护的映射，并保存淘汰阈值。 */
     public BleLruHashMap(int saveSize) {
         // accessOrder=true：按访问顺序排序，配合 removeEldestEntry 实现 LRU 淘汰
         super((int) Math.ceil(saveSize / 0.75) + 1, 0.75f, true);
@@ -31,6 +32,7 @@ public class BleLruHashMap<K, V> extends LinkedHashMap<K, V> {
         return size() > MAX_SIZE;
     }
 
+    /** 按映射当前的迭代顺序输出键值对，供调试连接缓存。 */
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();

@@ -29,14 +29,15 @@ public class MultipleBluetoothController {
     private final BleLruHashMap<String, BleBluetooth> bleLruHashMap;
     private final HashMap<String, BleBluetooth> bleTempHashMap;
 
+    /** 按全局连接上限初始化 LRU 缓存，并创建连接中的临时表。 */
     public MultipleBluetoothController() {
         bleLruHashMap = new BleLruHashMap<>(BleManager.getInstance().getMaxConnectCount());
         bleTempHashMap = new HashMap<>();
     }
 
     /**
-     * 为一次新的连接请求创建 BleBluetooth 实例，并放入临时表（防止同一设备被重复创建）。
-     * 连接成功后会被移入 {@link #bleLruHashMap}，失败则直接从临时表移除。
+     * 为本次连接请求创建 BleBluetooth 实例。设备键尚未登记时，将实例放入临时表。
+     * 服务发现成功后由连接状态机更新临时表和已连接缓存。
      */
     public synchronized BleBluetooth buildConnectingBle(BleDevice bleDevice) {
         BleBluetooth bleBluetooth = new BleBluetooth(bleDevice);
@@ -82,16 +83,19 @@ public class MultipleBluetoothController {
         }
     }
 
+    /** 检查指定 BLE 设备是否已登记在已连接缓存中。 */
     public synchronized boolean isContainDevice(BleDevice bleDevice) {
         return bleDevice != null && bleLruHashMap.containsKey(bleDevice.getKey());
     }
 
+    /** 用平台设备的名称和地址生成键，检查它是否已登记在已连接缓存中。 */
     public synchronized boolean isContainDevice(BluetoothDevice bluetoothDevice) {
         if (bluetoothDevice == null) return false;
         String name = bluetoothDevice.getName();
         return bleLruHashMap.containsKey((name != null ? name : "") + bluetoothDevice.getAddress());
     }
 
+    /** 从已连接缓存取得设备的连接封装，未找到时返回 null。 */
     public synchronized BleBluetooth getBleBluetooth(BleDevice bleDevice) {
         if (bleDevice != null) {
             if (bleLruHashMap.containsKey(bleDevice.getKey())) {
@@ -101,6 +105,7 @@ public class MultipleBluetoothController {
         return null;
     }
 
+    /** 只有目标设备存在于已连接缓存时，才请求该连接主动断开。 */
     public synchronized void disconnect(BleDevice bleDevice) {
         if (isContainDevice(bleDevice)) {
             getBleBluetooth(bleDevice).disconnect();
@@ -138,6 +143,7 @@ public class MultipleBluetoothController {
     public synchronized List<BleBluetooth> getBleBluetoothList() {
         List<BleBluetooth> bleBluetoothList = new ArrayList<>(bleLruHashMap.values());
         Collections.sort(bleBluetoothList, new Comparator<BleBluetooth>() {
+            /** 忽略大小写比较两个设备键，使返回的连接列表按键排序。 */
             @Override
             public int compare(BleBluetooth lhs, BleBluetooth rhs) {
                 return lhs.getDeviceKey().compareToIgnoreCase(rhs.getDeviceKey());
@@ -146,6 +152,7 @@ public class MultipleBluetoothController {
         return bleBluetoothList;
     }
 
+    /** 先清理失效的连接缓存，再返回按设备键排序的设备列表。 */
     public synchronized List<BleDevice> getDeviceList() {
         refreshConnectedDevice();
         List<BleDevice> deviceList = new ArrayList<>();

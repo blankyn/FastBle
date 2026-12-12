@@ -21,29 +21,35 @@ public abstract class BleException implements Serializable {
     private int code;
     private String description;
 
+    /** 保存 FastBle 错误类别及其诊断信息。 */
     public BleException(int code, String description) {
         this.code = code;
         this.description = description;
     }
 
+    /** 返回 FastBle 的错误分类码。 */
     public int getCode() {
         return code;
     }
 
+    /** 修改错误对象保存的分类码。 */
     public BleException setCode(int code) {
         this.code = code;
         return this;
     }
 
+    /** 返回可用于显示或日志记录的错误描述。 */
     public String getDescription() {
         return description;
     }
 
+    /** 更新错误对象保存的描述信息。 */
     public BleException setDescription(String description) {
         this.description = description;
         return this;
     }
 
+    /** 格式化 FastBle 错误码和描述，供日志或调试查看。 */
     @Override
     public String toString() {
         return "BleException { " +

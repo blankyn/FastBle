@@ -32,10 +32,14 @@ import java.util.UUID;
  */
 public class BleScanner {
 
+    /** 取得管理库内扫描会话的共享扫描器。 */
     public static BleScanner getInstance() {
         return BleScannerHolder.sBleScanner;
     }
 
+    /**
+     * 首次请求扫描器时初始化实例，由同一实例管理当前扫描会话。
+     */
     private static class BleScannerHolder {
         private static final BleScanner sBleScanner = new BleScanner();
     }
@@ -49,6 +53,7 @@ public class BleScanner {
      */
     private final BleScanPresenter mBleScanPresenter = new BleScanPresenter() {
 
+        /** 向本轮回调转发扫描启动结果。 */
         @Override
         public void onScanStarted(boolean success) {
             BleScanPresenterImp callback = mBleScanPresenter.getBleScanPresenterImp();
@@ -57,6 +62,7 @@ public class BleScanner {
             }
         }
 
+        /** 按普通扫描和扫描并连接两种模式转发原始结果。 */
         @Override
         public void onLeScan(BleDevice bleDevice) {
             if (mBleScanPresenter.ismNeedConnect()) {
@@ -73,6 +79,7 @@ public class BleScanner {
             }
         }
 
+        /** 将通过过滤的单个设备转发给本轮扫描回调。 */
         @Override
         public void onScanning(BleDevice result) {
             BleScanPresenterImp callback = mBleScanPresenter.getBleScanPresenterImp();
@@ -81,6 +88,7 @@ public class BleScanner {
             }
         }
 
+        /** 普通扫描返回全部匹配设备，扫描并连接模式返回首个匹配项并安排连接。 */
         @Override
         public void onScanFinished(List<BleDevice> bleDeviceList) {
             if (mBleScanPresenter.ismNeedConnect()) {
@@ -97,6 +105,7 @@ public class BleScanner {
                     // 延时 100ms 再连接，给扫描停止的系统调用留出时间，避免扫描与连接冲突
                     final List<BleDevice> list = bleDeviceList;
                     new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                        /** 在扫描停止后的延时任务中连接首个匹配设备。 */
                         @Override
                         public void run() {
                             BleManager.getInstance().connect(list.get(0), callback);
@@ -156,6 +165,7 @@ public class BleScanner {
         }
 
         mScanCallback = new ScanCallback() {
+            /** 提取平台扫描结果中的设备和原始记录，再交给扫描处理器。 */
             @Override
             public void onScanResult(int callbackType, ScanResult result) {
                 BluetoothDevice device = result.getDevice();
@@ -166,6 +176,7 @@ public class BleScanner {
                 mBleScanPresenter.handleScanResult(device, result.getRssi(), scanRecord);
             }
 
+            /** 记录平台报告的扫描错误码，便于排查失败原因。 */
             @Override
             public void onScanFailed(int errorCode) {
                 BleLog.e("onScanFailed, errorCode: " + errorCode);
@@ -208,6 +219,7 @@ public class BleScanner {
         mBleScanPresenter.notifyScanStopped();
     }
 
+    /** 返回扫描器当前记录的会话状态。 */
     public BleScanState getScanState() {
         return mBleScanState;
     }

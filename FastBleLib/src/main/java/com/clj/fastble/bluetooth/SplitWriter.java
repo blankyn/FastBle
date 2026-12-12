@@ -16,11 +16,11 @@ import java.util.LinkedList;
 import java.util.Queue;
 
 /**
- * 大数据分包写入器：当待写入数据长度超过单包限制（默认 20 字节，对应 BLE 默认 MTU=23 时的有效负载）时，
+ * 大数据分包写入器：当自动分包启用且数据长度超过配置的分包大小（默认 20 字节）时，
  * 将数据切分为多个数据包，依次调用 {@link BleConnector#writeCharacteristic} 写入。
  * <p>
- * 每次 SplitWriter#splitWrite(...) 调用会创建一个独立的 {@link HandlerThread}，
- * 写完全部分包（或调用方不再需要）后通过 {@link #release()} 退出线程，避免线程泄漏。
+ * 实例构造时启动一个 {@link HandlerThread}，用于安排下一包写入。
+ * 队列处理完毕后通过 {@link #release()} 退出线程。
  */
 public class SplitWriter {
 
@@ -44,11 +44,13 @@ public class SplitWriter {
     /** 分包总数，用于回调时告知调用方当前进度 */
     private int mTotalNum;
 
+    /** 启动用于调度后续分包写入的工作线程和消息处理器。 */
     public SplitWriter() {
         mHandlerThread = new HandlerThread("splitWriter");
         mHandlerThread.start();
 
         mHandler = new Handler(mHandlerThread.getLooper()) {
+            /** 收到下一包消息时从队列继续写入。 */
             @Override
             public void handleMessage(Message msg) {
                 super.handleMessage(msg);
@@ -81,6 +83,7 @@ public class SplitWriter {
         splitWrite();
     }
 
+    /** 按配置的字节数切分数据，记录总包数并启动首包写入。 */
     private void splitWrite() {
         if (mData == null) {
             throw new IllegalArgumentException("data is Null!");
@@ -112,6 +115,7 @@ public class SplitWriter {
                 .writeCharacteristic(
                         data,
                         new BleWriteCallback() {
+                            /** 向调用方报告本包进度，并在等待回调的模式下安排下一包。 */
                             @Override
                             public void onWriteSuccess(int current, int total, byte[] justWrite) {
                                 int position = mTotalNum - mDataQueue.size();
@@ -124,6 +128,7 @@ public class SplitWriter {
                                 }
                             }
 
+                            /** 报告本包失败，并在等待回调的模式下继续安排剩余分包。 */
                             @Override
                             public void onWriteFailure(BleException exception) {
                                 if (mCallback != null) {

@@ -12,14 +12,17 @@ public class HexUtil {
     private static final char[] DIGITS_UPPER = {'0', '1', '2', '3', '4', '5',
             '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'};
 
+    /** 以小写形式将每个字节编码为两个十六进制字符，返回字符数组。 */
     public static char[] encodeHex(byte[] data) {
         return encodeHex(data, true);
     }
 
+    /** 按指定的大小写编码字节数组，返回十六进制字符数组。 */
     public static char[] encodeHex(byte[] data, boolean toLowerCase) {
         return encodeHex(data, toLowerCase ? DIGITS_LOWER : DIGITS_UPPER);
     }
 
+    /** 用给定字符表分别编码字节的高四位和低四位，输入为 null 时返回 null。 */
     protected static char[] encodeHex(byte[] data, char[] toDigits) {
         if (data == null)
             return null;
@@ -33,19 +36,23 @@ public class HexUtil {
     }
 
 
+    /** 将字节数组编码成连续的小写十六进制字符串。 */
     public static String encodeHexStr(byte[] data) {
         return encodeHexStr(data, true);
     }
 
+    /** 按指定的大小写将字节数组编码成连续的十六进制字符串。 */
     public static String encodeHexStr(byte[] data, boolean toLowerCase) {
         return encodeHexStr(data, toLowerCase ? DIGITS_LOWER : DIGITS_UPPER);
     }
 
 
+    /** 用给定字符表生成十六进制字符串，调用方需要提供非 null 的字节数组。 */
     protected static String encodeHexStr(byte[] data, char[] toDigits) {
         return new String(encodeHex(data, toDigits));
     }
 
+    /** 将字节数组格式化为不带空格的小写十六进制字符串，无数据时返回 null。 */
     public static String formatHexString(byte[] data) {
         return formatHexString(data, false);
     }
@@ -71,6 +78,7 @@ public class HexUtil {
         return sb.toString().trim();
     }
 
+    /** 严格解码十六进制字符对，字符个数为奇数或存在非法字符时抛出异常。 */
     public static byte[] decodeHex(char[] data) {
         int len = data.length;
 
@@ -93,6 +101,7 @@ public class HexUtil {
     }
 
 
+    /** 解码单个十六进制字符，非法字符的异常信息包含原始位置。 */
     protected static int toDigit(char ch, int index) {
         int digit = Character.digit(ch, 16);
         if (digit == -1) {
@@ -103,6 +112,7 @@ public class HexUtil {
     }
 
 
+    /** 去掉首尾空白后按字符对解码，剩余的单个字符会被忽略。 */
     public static byte[] hexStringToBytes(String hexString) {
         if (hexString == null || hexString.equals("")) {
             return null;
@@ -119,6 +129,7 @@ public class HexUtil {
         return d;
     }
 
+    /** 查找大写十六进制字符的数值，字符不在表中时返回 -1。 */
     public static byte charToByte(char c) {
         return (byte) "0123456789ABCDEF".indexOf(c);
     }

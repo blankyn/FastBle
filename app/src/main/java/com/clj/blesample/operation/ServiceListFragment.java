@@ -24,11 +24,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 @TargetApi(Build.VERSION_CODES.JELLY_BEAN_MR2)
+/**
+ * 显示当前连接已发现的 GATT 服务。选择一项后，将服务交给宿主并进入特征列表。
+ */
 public class ServiceListFragment extends Fragment {
 
     private TextView txt_name, txt_mac;
     private ResultAdapter mResultAdapter;
 
+    /** 加载服务列表布局、绑定控件，并显示当前连接的服务。 */
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         View v = inflater.inflate(R.layout.fragment_service_list, null);
@@ -37,6 +41,7 @@ public class ServiceListFragment extends Fragment {
         return v;
     }
 
+    /** 初始化设备信息控件、服务列表适配器和行点击行为。 */
     private void initView(View v) {
         txt_name = (TextView) v.findViewById(R.id.txt_name);
         txt_mac = (TextView) v.findViewById(R.id.txt_mac);
@@ -45,6 +50,7 @@ public class ServiceListFragment extends Fragment {
         ListView listView_device = (ListView) v.findViewById(R.id.list_service);
         listView_device.setAdapter(mResultAdapter);
         listView_device.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            /** 将选中的服务保存到宿主，并进入对应的特征列表。 */
             @Override
             public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
                 BluetoothGattService service = mResultAdapter.getItem(position);
@@ -54,6 +60,7 @@ public class ServiceListFragment extends Fragment {
         });
     }
 
+    /** 读取当前设备的信息及 GATT 服务，再刷新列表。 */
     private void showData() {
         BleDevice bleDevice = ((OperationActivity) getActivity()).getBleDevice();
         String name = bleDevice.getName();
@@ -70,29 +77,37 @@ public class ServiceListFragment extends Fragment {
         mResultAdapter.notifyDataSetChanged();
     }
 
+    /**
+     * 将已发现的服务绑定到列表，按顺序展示每项服务的 UUID。
+     */
     private class ResultAdapter extends BaseAdapter {
 
         private Context context;
         private final List<BluetoothGattService> bluetoothGattServices;
 
+        /** 为服务列表建立数据集合并保存用于创建行视图的上下文。 */
         ResultAdapter(Context context) {
             this.context = context;
             bluetoothGattServices = new ArrayList<>();
         }
 
+        /** 把一个已发现的 GATT 服务添加到列表。 */
         void addResult(BluetoothGattService service) {
             bluetoothGattServices.add(service);
         }
 
+        /** 清空当前服务数据，等待从 GATT 对象重新加载。 */
         void clear() {
             bluetoothGattServices.clear();
         }
 
+        /** 返回当前服务列表的项目数。 */
         @Override
         public int getCount() {
             return bluetoothGattServices.size();
         }
 
+        /** 读取指定列表位置的 GATT 服务。 */
         @Override
         public BluetoothGattService getItem(int position) {
             if (position > bluetoothGattServices.size())
@@ -100,11 +115,13 @@ public class ServiceListFragment extends Fragment {
             return bluetoothGattServices.get(position);
         }
 
+        /** 返回当前适配器使用的占位行 ID，所有行均为零。 */
         @Override
         public long getItemId(int position) {
             return 0;
         }
 
+        /** 创建或复用服务行，展示其位置编号和 UUID。 */
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
             ViewHolder holder;
@@ -128,6 +145,9 @@ public class ServiceListFragment extends Fragment {
             return convertView;
         }
 
+        /**
+         * 缓存复用服务行所需的文本控件。
+         */
         class ViewHolder {
             TextView txt_title;
             TextView txt_uuid;

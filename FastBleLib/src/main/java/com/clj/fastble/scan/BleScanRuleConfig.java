@@ -24,30 +24,39 @@ public class BleScanRuleConfig {
     /** 扫描超时时间，超过该时长自动停止扫描 */
     private long mScanTimeOut = BleManager.DEFAULT_SCAN_TIME;
 
+    /** 返回用于平台扫描筛选的服务 UUID 列表。 */
     public UUID[] getServiceUuids() {
         return mServiceUuids;
     }
 
+    /** 返回用于扫描匹配的候选设备名称。 */
     public String[] getDeviceNames() {
         return mDeviceNames;
     }
 
+    /** 返回要匹配的设备地址。 */
     public String getDeviceMac() {
         return mDeviceMac;
     }
 
+    /** 返回后续 GATT 连接使用的 autoConnect 参数。 */
     public boolean isAutoConnect() {
         return mAutoConnect;
     }
 
+    /** 返回设备名称是否采用包含匹配。 */
     public boolean isFuzzy() {
         return mFuzzy;
     }
 
+    /** 返回扫描超时毫秒数，非正值表示不安排自动停止。 */
     public long getScanTimeOut() {
         return mScanTimeOut;
     }
 
+    /**
+     * 集中配置扫描匹配条件、超时以及后续连接使用的 autoConnect 参数。
+     */
     public static class Builder {
 
         private UUID[] mServiceUuids = null;
@@ -57,6 +66,7 @@ public class BleScanRuleConfig {
         private boolean mFuzzy = false;
         private long mTimeOut = BleManager.DEFAULT_SCAN_TIME;
 
+        /** 设置可用于平台扫描筛选的服务 UUID。 */
         public Builder setServiceUuids(UUID[] uuids) {
             this.mServiceUuids = uuids;
             return this;
@@ -73,21 +83,25 @@ public class BleScanRuleConfig {
             return this;
         }
 
+        /** 设置扫描时需要匹配的设备地址。 */
         public Builder setDeviceMac(String mac) {
             this.mDeviceMac = mac;
             return this;
         }
 
+        /** 指定后续发起 GATT 连接时传入的 autoConnect 参数。 */
         public Builder setAutoConnect(boolean autoConnect) {
             this.mAutoConnect = autoConnect;
             return this;
         }
 
+        /** 设置本轮扫描的超时毫秒数，传入非正值可关闭定时停止。 */
         public Builder setScanTimeOut(long timeOut) {
             this.mTimeOut = timeOut;
             return this;
         }
 
+        /** 把构建器保存的筛选条件、连接参数和超时复制到配置对象。 */
         void applyConfig(BleScanRuleConfig config) {
             config.mServiceUuids = this.mServiceUuids;
             config.mDeviceNames = this.mDeviceNames;
@@ -97,6 +111,7 @@ public class BleScanRuleConfig {
             config.mScanTimeOut = this.mTimeOut;
         }
 
+        /** 构建可传给 BleManager 的扫描规则。 */
         public BleScanRuleConfig build() {
             BleScanRuleConfig config = new BleScanRuleConfig();
             applyConfig(config);

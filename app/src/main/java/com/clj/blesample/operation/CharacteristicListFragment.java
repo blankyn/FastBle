@@ -26,10 +26,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 @TargetApi(Build.VERSION_CODES.JELLY_BEAN_MR2)
+/**
+ * 显示选中服务的 GATT 特征，将系统属性位掩码转换成 Demo 中可选择的操作。
+ */
 public class CharacteristicListFragment extends Fragment {
 
     private ResultAdapter mResultAdapter;
 
+    /** 加载特征列表布局并为列表设置数据源和点击行为。 */
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         View v = inflater.inflate(R.layout.fragment_characteric_list, null);
@@ -37,14 +41,17 @@ public class CharacteristicListFragment extends Fragment {
         return v;
     }
 
+    /** 配置特征列表适配器，并将行点击接入可用操作选择。 */
     private void initView(View v) {
         mResultAdapter = new ResultAdapter(getActivity());
         ListView listView_device = (ListView) v.findViewById(R.id.list_service);
         listView_device.setAdapter(mResultAdapter);
         listView_device.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            /** 按特征属性筛选操作，只有一种操作时直接进入操作台。 */
             @Override
             public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
                 final BluetoothGattCharacteristic characteristic = mResultAdapter.getItem(position);
+                // 两个列表按位置对应，选择项的下标用于取出传给操作台的操作类型。
                 final List<Integer> propList = new ArrayList<>();
                 List<String> propNameList = new ArrayList<>();
                 int charaProp = characteristic.getProperties();
@@ -73,6 +80,7 @@ public class CharacteristicListFragment extends Fragment {
                     new AlertDialog.Builder(getActivity())
                             .setTitle(getActivity().getString(R.string.select_operation_type))
                             .setItems(propNameList.toArray(new String[propNameList.size()]), new DialogInterface.OnClickListener() {
+                                /** 将对话框选中的操作类型及特征保存到宿主，再进入操作台。 */
                                 @Override
                                 public void onClick(DialogInterface dialog, int which) {
                                     ((OperationActivity) getActivity()).setCharacteristic(characteristic);
@@ -90,6 +98,7 @@ public class CharacteristicListFragment extends Fragment {
         });
     }
 
+    /** 用宿主当前选中的 GATT 服务重建特征列表。 */
     public void showData() {
         BluetoothGattService service = ((OperationActivity) getActivity()).getBluetoothGattService();
         mResultAdapter.clear();
@@ -99,29 +108,37 @@ public class CharacteristicListFragment extends Fragment {
         mResultAdapter.notifyDataSetChanged();
     }
 
+    /**
+     * 展示特征 UUID 和支持的操作，并按是否有可执行操作显示入口提示。
+     */
     private class ResultAdapter extends BaseAdapter {
 
         private Context context;
         private List<BluetoothGattCharacteristic> characteristicList;
 
+        /** 初始化特征列表的数据集合和页面上下文。 */
         ResultAdapter(Context context) {
             this.context = context;
             characteristicList = new ArrayList<>();
         }
 
+        /** 将一个已发现的特征加入待显示的列表。 */
         void addResult(BluetoothGattCharacteristic characteristic) {
             characteristicList.add(characteristic);
         }
 
+        /** 清空当前服务的特征项，供切换服务时重新填充。 */
         void clear() {
             characteristicList.clear();
         }
 
+        /** 返回当前特征列表的项目数。 */
         @Override
         public int getCount() {
             return characteristicList.size();
         }
 
+        /** 读取指定列表位置的 GATT 特征。 */
         @Override
         public BluetoothGattCharacteristic getItem(int position) {
             if (position > characteristicList.size())
@@ -129,11 +146,13 @@ public class CharacteristicListFragment extends Fragment {
             return characteristicList.get(position);
         }
 
+        /** 返回当前适配器使用的占位行 ID，所有行均为零。 */
         @Override
         public long getItemId(int position) {
             return 0;
         }
 
+        /** 创建或复用特征行，显示 UUID、支持的操作和进入操作台的提示。 */
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
             ViewHolder holder;
@@ -190,6 +209,9 @@ public class CharacteristicListFragment extends Fragment {
             return convertView;
         }
 
+        /**
+         * 缓存复用特征行所需的文本与入口图标。
+         */
         class ViewHolder {
             TextView txt_title;
             TextView txt_uuid;

@@ -5,7 +5,7 @@ import com.clj.fastble.exception.BleException;
 
 /**
  * 写特征值回调，用于 BleManager#write(...)。
- * 数据分包时（SplitWriter），current/total 会依次递增，标识当前是第几包/共几包。
+ * 分包写入时，current 表示当前分包的位置，total 表示本次写入的分包总数。
  */
 public abstract class BleWriteCallback extends BleBaseCallback{
 

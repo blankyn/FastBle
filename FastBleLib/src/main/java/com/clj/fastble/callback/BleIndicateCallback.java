@@ -5,7 +5,7 @@ import com.clj.fastble.exception.BleException;
 
 /**
  * 订阅指示（Indicate）回调，用于 BleManager#indicate(...)。
- * 与 Notify 的区别在于底层描述符值不同（GATT 层面需要设备确认），接口语义一致。
+ * 订阅时写入启用 Indicate 的 CCCD 值。收到指示后由客户端协议栈在 ATT 层确认。
  */
 public abstract class BleIndicateCallback extends BleBaseCallback{
 

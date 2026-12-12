@@ -14,18 +14,22 @@ public abstract class BleBaseCallback {
     private String key;
     private Handler handler;
 
+    /** 返回用于匹配特征值操作结果的 UUID 键。 */
     public String getKey() {
         return key;
     }
 
+    /** 记录用于匹配特征值操作结果的 UUID 键。 */
     public void setKey(String key) {
         this.key = key;
     }
 
+    /** 获取接收 GATT 结果消息的 Handler。 */
     public Handler getHandler() {
         return handler;
     }
 
+    /** 保存操作的结果 Handler，供平台 GATT 回调转发消息。 */
     public void setHandler(Handler handler) {
         this.handler = handler;
     }

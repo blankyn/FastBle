@@ -13,10 +13,12 @@ public enum BleScanState {
 
     private int code;
 
+    /** 为扫描状态常量保存对应的数值编码。 */
     BleScanState(int code) {
         this.code = code;
     }
 
+    /** 返回当前扫描状态的编码。 */
     public int getCode() {
         return code;
     }
